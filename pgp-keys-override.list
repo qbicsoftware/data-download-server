@@ -1,0 +1,117 @@
+# PGP key allow-list for dependency signature verification (`sigcheck` profile).
+#
+# The bundled pgp-keys-map already knows the release keys of most Maven Central
+# artifacts. This file records only the exceptions: keys that are newer than the
+# bundled map, or artifacts that are published without a detached signature.
+#
+# syntax (see https://github.com/simplify4u/pgpverify-maven-plugin):
+#   groupId:artifactId:version        = 0x<master fingerprint>[, 0x<fingerprint>...]
+#   groupId:artifactId:type:version   = 0x<master fingerprint>[, 0x<fingerprint>...]
+#   groupId:artifactId:*:*            = <special value>
+#
+# Wildcards (`*`) are allowed in the type and version segments. Only master key
+# fingerprints are pinned: signing subkeys rotate, master keys do not.
+#
+# Every key below was checked against the signer identity carried by the key
+# itself and against the upstream project that publishes the artifact.
+#
+# When a Dependabot bump changes the signing key of an artifact, the build fails
+# with "Not allowed artifact <group:artifact:type:version> and keyID:". Verify
+# the new key (signer uid + key owner), then add or update the entry here.
+
+# ---------------------------------------------------------------------------
+# First-party artifacts
+# ---------------------------------------------------------------------------
+
+# Reactor modules built from this repository. They are consumed from the local
+# build, not downloaded from a repository, so they carry no signature.
+life.qbic:*:* = noSig
+
+# life.qbic:zzzz-openbis-api is republished to the QBiC Maven Repository (a
+# static GitHub Pages file tree) without a detached signature.
+life.qbic:zzzz-openbis-api:20.10.7.3 = noSig
+
+# ---------------------------------------------------------------------------
+# Runtime dependencies
+# ---------------------------------------------------------------------------
+
+# org.springdoc:springdoc-openapi-starter-* 3.2.1 (the version bumped in #152).
+# Signer: springdoc <support@springdoc.org>
+org.springdoc:*:* = 0xA41A5960555F8CBBC7D8B2D7787F3A057B828D36
+
+# io.swagger.core.v3:swagger-core/-models/-annotations 3.0.0, pulled in by
+# springdoc 3.2.1 (the artifacts were renamed in swagger-core 3.0.0).
+# Signer: swaggerapi <devops@smartbear.com>
+io.swagger.core.v3:*:* = 0x3E61D8C230332482009D7F0EDB901B24CAD38BC4
+
+# tools.jackson.dataformat:jackson-dataformat-yaml 3.3.0, pulled in by
+# swagger-core 3.0.0.
+# Signer: Tatu Saloranta (cowtowncoder) <tatu.saloranta@iki.fi>
+tools.jackson.dataformat:*:* = 0x28118C070CB22A0175A2E8D43D12CA2AC19F3181
+
+# org.hibernate.orm:hibernate-core 7.4.15.Final and
+# org.hibernate.models:hibernate-models 1.1.2 (Spring Boot 4.2.0 dependency set).
+# Signer: Hibernate CI <ci@hibernate.org>
+org.hibernate.orm:hibernate-core:7.4.15.Final = 0x1452F35849B50750F6A3BBB4B54011358B352F85
+org.hibernate.models:hibernate-models:1.1.2 = 0x1452F35849B50750F6A3BBB4B54011358B352F85
+
+# com.mysql:mysql-connector-j 26.10.0. Version-pinned because Oracle signs with
+# a shared Maven release key that may differ between releases.
+# Signer: GraalVM Download Service Maven Signing <gds-signing_mb@oracle.com>
+com.mysql:mysql-connector-j:26.10.0 = 0xAC0DEC49536DBA0E75C27D56E3BA60ACAC1A05AE
+
+# com.zaxxer:HikariCP 7.1.0 (Spring Boot connection pool).
+# Signer: Brett Wooldridge (Sonatype) <brett.wooldridge@gmail.com>
+com.zaxxer:HikariCP:7.1.0 = 0xF3A90E6B10E809F851AB4FC54CC08E7F47C3EC76
+
+# org.mariadb.jdbc:mariadb-java-client 3.5.11 (CVE pin, see pom.xml).
+# Signer: MariaDB Enterprise Signing Key <signing-key@mariadb.com>
+org.mariadb.jdbc:mariadb-java-client:3.5.11 = 0x4C470FFFEFC4D3DC59778655CE1A3DD5E3C94F49
+
+# org.ehcache:ehcache 3.12.0 (Spring Boot cache provider).
+# Signer: Greg Luck <gluck@gregluck.com> (Ehcache/JCache specification lead)
+org.ehcache:*:* = 0x7FCE178313EAC3BDFC4A75A95E1D8523FE7EAC7B
+
+# javax.cache:cache-api 1.1.1, the JCache API implemented by Ehcache.
+# Signer: Gregory Robert Luck <gluck@gregluck.com>
+javax.cache:cache-api:1.1.1 = 0xBE6B997EB563F4898C3C406B8DB9FA0B0718BBF9
+
+# org.aspectj:aspectjweaver 1.9.27 (Spring AOP support).
+# Signer: Andy Clement <andrew.clement@gmail.com> (AspectJ project lead)
+org.aspectj:aspectjweaver:1.9.27 = 0xDB5D8331654BFCC24475252F30C4AFF0AF1DADE1
+
+# org.tomlj:tomlj 1.0.0 (TOML parser, transitive via hibernate-core).
+# Signer: Chris Leishman <chris@leishman.org> (author)
+org.tomlj:tomlj:1.0.0 = 0x80F6D6B0D90C6747753344CAB5A9E81B565E89E0
+
+# ---------------------------------------------------------------------------
+# Build plugins and their transitive dependencies
+# ---------------------------------------------------------------------------
+
+# JLine 3.30.16 (transitive via the Groovy/GMaven+ plugin used in
+# measurement-provider). The bundled map only knows the legacy `jline:jline`
+# coordinate, so every `org.jline` artifact is unknown to it.
+# Signer: Guillaume Nodet <gnodet@apache.org>, <gnodet@gmail.com>
+org.jline:*:* = 0xEA23DB1360D9029481E7F2EFECDFEA3CB4493B94
+
+# Apache Ant 1.10.17 (build-time). The bundled map knows the historic Ant
+# release keys but not the one that signed 1.10.17, so the new key is added
+# next to the existing ones rather than replacing them.
+# Signer: Stefan Bodewig <bodewig@apache.org>
+org.apache.ant:*:* = \
+                     0x06A228AAB83A18A8DF7B84B08614D6AB265B4C63, \
+                     0x0A123C1ED3F13A6A0140E166C71FB765CD9DE313, \
+                     0x8DA70C00DF7AF1B0D2F9DC74DDBCC1270A29D081, \
+                     0x0BADE59B0EC24E68C03CA4815EFAD9FE82A7FBCD, \
+                     0xCE8075A251547BEE249BC151A2115AE15F6B8B72, \
+                     0xBC26C53AF531F8B4B3F5930AAFBD3AF8EAFA72DA
+
+# Apache Ivy 2.6.0 (transitive via Apache Ant). Same situation as Ant: the key
+# that signed 2.6.0 is newer than the bundled map.
+# Signer: Stefan Bodewig <bodewig@apache.org>
+org.apache.ivy:*:* = \
+                     0x7B8E57E91F116BECF9ACE6AF37A0E062971731FB, \
+                     0x8DA70C00DF7AF1B0D2F9DC74DDBCC1270A29D081, \
+                     0x9C60C6B3A5A9DF8FEDD299D65BE0BA8CB80602AE, \
+                     0xCE8075A251547BEE249BC151A2115AE15F6B8B72, \
+                     0xBC26C53AF531F8B4B3F5930AAFBD3AF8EAFA72DA

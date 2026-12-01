@@ -24,6 +24,9 @@
     <maven.compiler.target>21</maven.compiler.target>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <spring.boot.version>4.2.0</spring.boot.version>
+    <!-- Dependency signature verification, see the sigcheck profile. -->
+    <pgpverify.version>1.19.1</pgpverify.version>
+    <pgp-keys-map.version>2026.09.25</pgp-keys-map.version>
     <!--    SonarCloud properties for CI -->
     <sonar.host.url>https://sonarcloud.io</sonar.host.url>
     <sonar.organization>qbicsoftware</sonar.organization>
@@ -161,4 +164,90 @@
     </pluginManagement>
   </build>
 
+  <profiles>
+    <!--
+      Dependency signature verification (PGP).
+
+      Every downloaded artifact (including build plugins and their transitive
+      dependencies) must carry a valid OpenPGP signature from a known release
+      key. The known keys come from the bundled pgp-keys-map plus the project's
+      pgp-keys-override.list; anything else fails the build before tests run, so a
+      swapped or re-signed dependency cannot slip in unnoticed.
+
+      This is the `sigcheck` profile used across QBiC projects, minus the
+      sigstore signing step: this repository publishes only a GitHub release and
+      does not deploy artifacts to a Maven repository.
+
+      The profile is active for every module (each has src/main), so a normal
+      `mvn verify` verifies signatures. The goal is bound to `process-classes`
+      rather than `validate` because it resolves the project classpath, and in
+      this reactor the inter-module artifacts are only resolvable once the
+      upstream module has compiled. To skip it for one run, use
+      -Dpgpverify.skip=true; to disable it for a whole build, use -P '!sigcheck'.
+    -->
+    <profile>
+      <id>sigcheck</id>
+      <activation>
+        <file>
+          <exists>src/main</exists>
+        </file>
+      </activation>
+      <build>
+        <pluginManagement>
+          <plugins>
+            <plugin>
+              <groupId>org.simplify4u.plugins</groupId>
+              <artifactId>pgpverify-maven-plugin</artifactId>
+              <version>${pgpverify.version}</version>
+              <dependencies>
+                <!-- Curated map of Maven Central coordinates to release keys. -->
+                <dependency>
+                  <groupId>org.simplify4u</groupId>
+                  <artifactId>pgp-keys-map</artifactId>
+                  <version>${pgp-keys-map.version}</version>
+                </dependency>
+              </dependencies>
+            </plugin>
+          </plugins>
+        </pluginManagement>
+        <plugins>
+          <plugin>
+            <groupId>org.simplify4u.plugins</groupId>
+            <artifactId>pgpverify-maven-plugin</artifactId>
+            <executions>
+              <!--
+                Bound after `compile` (the goal resolves the project classpath,
+                and reactor artifacts are only resolvable once the upstream
+                module has compiled) but before tests run.
+              -->
+              <execution>
+                <id>pgp-verify</id>
+                <goals>
+                  <goal>check</goal>
+                </goals>
+                <phase>process-classes</phase>
+              </execution>
+            </executions>
+            <configuration>
+              <!-- Verify build plugins too: they run arbitrary code. -->
+              <verifyPlugins>true</verifyPlugins>
+              <verifyPluginDependencies>true</verifyPluginDependencies>
+              <!-- Provided dependencies are container-supplied; skip them. -->
+              <verifyProvidedDependencies>false</verifyProvidedDependencies>
+              <verifySnapshots>false</verifySnapshots>
+              <keysMapLocations>
+                <!-- Keys bundled with pgp-keys-map. -->
+                <keysMapLocation>/pgp-keys-map.list</keysMapLocation>
+                <!-- Project-specific additions, see the file for the policy. -->
+                <keysMapLocation>${maven.multiModuleProjectDirectory}/pgp-keys-override.list</keysMapLocation>
+              </keysMapLocations>
+              <suppressSignatureOkLogging>true</suppressSignatureOkLogging>
+              <!-- Write target/pgpverify-report.json for triage. -->
+              <reportWrite>true</reportWrite>
+            </configuration>
+          </plugin>
+        </plugins>
+      </build>
+    </profile>
+  </profiles>
 </project>
