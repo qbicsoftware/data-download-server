@@ -21,17 +21,19 @@ updates:
       github-actions:
         patterns:
           - "*"
-  # All Maven modules are covered by one entry so updates can be grouped across
-  # them (a group is scoped to one update entry). Each directory is listed
-  # explicitly rather than relying on recursion from the root.
+  # One entry for the whole reactor. Dependabot's Maven fetcher follows
+  # `<modules>` from the root POM and `<parent>` from every module, so the root
+  # directory already covers zip, measurement-provider, storage-provider,
+  # openbis-connector and rest-api.
+  #
+  # Do not list the modules as separate `directories` entries. Every job resolves
+  # the same parent POM, so a version pinned in the root <dependencyManagement>
+  # is reported once per entry and each job opens the same edit against pom.xml
+  # (the mariadb-java-client 4.0.0 bump produced six identical PRs, one of them
+  # for a module without any JDBC dependency). Groups are scoped to one update
+  # entry as well, so splitting the reactor also splits what can be grouped.
   - package-ecosystem: "maven"
-    directories:
-      - "/"
-      - "/zip"
-      - "/measurement-provider"
-      - "/storage-provider"
-      - "/openbis-connector"
-      - "/rest-api"
+    directory: "/"
     schedule:
       interval: "weekly"
       day: "thursday"
