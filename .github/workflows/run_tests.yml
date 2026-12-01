@@ -16,6 +16,41 @@ permissions:
   contents: read
 
 jobs:
+  # Signature verification is part of the `sigcheck` profile, so `test` below
+  # already performs it. This job exists to give it a dedicated, required status
+  # name: a dependency signed by an unexpected key fails here with the exact
+  # coordinate, instead of being buried in the test log.
+  dependency-signatures:
+    name: Dependency signatures
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Load local Maven repository cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          key: ${{ runner.os }}-maven-${{ hashFiles('**/pom.xml') }}
+          restore-keys: |
+            ${{ runner.os }}-maven-
+
+      - name: Verify dependency signatures
+        # `process-classes`, not `validate`: the goal resolves the project
+        # classpath, and reactor artifacts only resolve once the upstream module
+        # has compiled. This also keeps `mvn validate` (used by GitHub's
+        # Automatic Dependency Submission) working.
+        #
+        # `-Dpgpverify.skip=false` is deliberate: a skip must never let this
+        # gate pass silently. See pgp-keys-override.list for the allow-list.
+        run: mvn -B -ntp -DskipTests -Dpgpverify.skip=false process-classes
+
   test:
     runs-on: ubuntu-latest
 
