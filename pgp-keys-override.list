@@ -64,9 +64,12 @@ com.mysql:mysql-connector-j:26.10.0 = 0xAC0DEC49536DBA0E75C27D56E3BA60ACAC1A05AE
 # Signer: Brett Wooldridge (Sonatype) <brett.wooldridge@gmail.com>
 com.zaxxer:HikariCP:7.1.0 = 0xF3A90E6B10E809F851AB4FC54CC08E7F47C3EC76
 
-# org.mariadb.jdbc:mariadb-java-client 3.5.11 (CVE pin, see pom.xml).
+# org.mariadb.jdbc:mariadb-java-client 4.0.0 (ahead of the Spring Boot BOM, see
+# pom.xml). The bundled map is keyed by coordinate and version, so the new
+# version needs its own entry even though 4.0.0 is signed by the same release key
+# as 3.5.11.
 # Signer: MariaDB Enterprise Signing Key <signing-key@mariadb.com>
-org.mariadb.jdbc:mariadb-java-client:3.5.11 = 0x4C470FFFEFC4D3DC59778655CE1A3DD5E3C94F49
+org.mariadb.jdbc:mariadb-java-client:4.0.0 = 0x4C470FFFEFC4D3DC59778655CE1A3DD5E3C94F49
 
 # org.ehcache:ehcache 3.12.0 (Spring Boot cache provider).
 # Signer: Greg Luck <gluck@gregluck.com> (Ehcache/JCache specification lead)
