@@ -109,7 +109,7 @@
            GHSA-4jq2-8v3c-97w8) and additionally requires Java 17+ and enables
            TLS by default (sslMode=verify-full). Deployments connecting with a
            jdbc:mariadb: URL must trust the server certificate or opt out, see
-           rest-api/src/dist/application.properties. -->
+           docs/migrations/NEXT.md ("Migration #1"). -->
       <dependency>
         <groupId>org.mariadb.jdbc</groupId>
         <artifactId>mariadb-java-client</artifactId>
