@@ -69,3 +69,12 @@ and high findings block merges into `main` unless a documented, time-boxed
 accepted risk exists. See
 [docs/security/vulnerability-management.md](docs/security/vulnerability-management.md)
 for details.
+
+Downloaded dependencies and build plugins are also verified against their
+OpenPGP signatures by the auto-activated `sigcheck` Maven profile. The accepted
+release keys are the ones in the upstream `pgp-keys-map` plus the project's
+[`pgp-keys-override.list`](pgp-keys-override.list); an artifact signed by any
+other key fails the build before any test runs. When
+Dependabot bumps a dependency, a changed signing key shows up as
+`Not allowed artifact <coordinate> and keyID:` — verify the new key (signer uid
+and upstream project) and add it to the allow-list in the same pull request.
