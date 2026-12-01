@@ -54,7 +54,22 @@ jobs:
       # The GitHub release is the distribution channel; nothing is deployed to an
       # external Maven repository.
       - name: Build with Maven
-        run: mvn -B package --file pom.xml
+        # Never skip signature verification here: this build ships the jar.
+        run: mvn -B -Dpgpverify.skip=false package --file pom.xml
+
+      - name: Confirm dependency signatures were verified
+        # The sigcheck profile writes target/pgpverify-report.json per module.
+        # Assert the reports exist so a future change cannot quietly turn the
+        # verification off and still publish an unverified jar.
+        run: |
+          set -euo pipefail
+          reports=$(find . -path '*/target/pgpverify-report.json' | wc -l)
+          modules=$(grep -c '<module>' pom.xml)
+          echo "Signature reports: $reports, reactor modules: $modules"
+          if [ "$reports" -lt "$modules" ]; then
+            echo "::error::Only $reports of $modules modules produced a signature report; dependency signature verification did not run."
+            exit 1
+          fi
 
       # The release ships exactly one artifact: the deployable application, which is a
       # Spring Boot fat jar. It is self-contained - every internal module and
