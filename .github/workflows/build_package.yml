@@ -32,4 +32,8 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-maven-
       - name: Run mvn package
-        run: mvn -B package --file pom.xml
+        # Signature verification is gated by the `Dependency signatures` job in
+        # run_tests.yml, which runs on the same pushes. This workflow only
+        # produces a build artifact, so skip the check here rather than pay for
+        # the extra signature downloads on every push.
+        run: mvn -B -Dpgpverify.skip=true package --file pom.xml
