@@ -4,7 +4,7 @@
 Why this exists
 ---------------
 Dependabot only rewrites version strings it can find in a pom.xml. For Maven it
-cannot bump a transitive dependency at all: there is no lockfile, and a
+does not bump a transitive dependency: there is no lockfile, and a
 transitive coordinate appears in no manifest this repository controls. The
 resolved reactor has roughly 110 artifacts, most of them transitive, so
 "Dependabot is green" says nothing about most of what ships.
