@@ -9,18 +9,30 @@
 
 version: 2
 updates:
+  # ------------------------------------------------------------------------
+  # GitHub Actions
+  #
+  # Every action bump - major, minor and patch - lands in ONE pull request per
+  # run. Action versions are pinned to commit SHAs for Scorecard (see
+  # docs/security/vulnerability-management.md section 7), and a run that bumps
+  # five actions as five PRs means five identical SHA-rotation reviews. One PR
+  # also keeps the pinned SHAs coherent: they move together or not at all.
+  # ------------------------------------------------------------------------
   - package-ecosystem: "github-actions" # See documentation for possible values
-    directory: "/" # Location of package manifests
+    directory: "/" # Workflow files live in .github/workflows
     schedule:
       interval: "weekly"
       day: "thursday"
       time: "06:00"
       timezone: "Europe/Berlin"
     groups:
-      # Bundle ALL github-actions bumps (including majors) into a single PR.
       github-actions:
         patterns:
           - "*"
+
+  # ------------------------------------------------------------------------
+  # Maven
+  #
   # One entry for the whole reactor. Dependabot's Maven fetcher follows
   # `<modules>` from the root POM and `<parent>` from every module, so the root
   # directory already covers zip, measurement-provider, storage-provider,
@@ -32,6 +44,11 @@ updates:
   # (the mariadb-java-client 4.0.0 bump produced six identical PRs, one of them
   # for a module without any JDBC dependency). Groups are scoped to one update
   # entry as well, so splitting the reactor also splits what can be grouped.
+  #
+  # Resulting behaviour:
+  #   * minor + patch  -> one `minor-and-patch` group PR for the whole reactor
+  #   * major          -> one PR per dependency, never one PR per module
+  # ------------------------------------------------------------------------
   - package-ecosystem: "maven"
     directory: "/"
     schedule:
@@ -39,6 +56,10 @@ updates:
       day: "thursday"
       time: "06:00"
       timezone: "Europe/Berlin"
+    # The default of 5 counts the group PR against the same budget, so three
+    # majors in one week would starve the remaining updates. Ten leaves room
+    # for the group plus a realistic set of individual major PRs.
+    open-pull-requests-limit: 10
     groups:
       # Bundle all minor + patch bumps into a single PR; majors stay separate.
       minor-and-patch:
