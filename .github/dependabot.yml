@@ -5,6 +5,8 @@
 #
 # NOTE: This file only controls *version upgrades*. CVE detection, reporting and
 # the merge gate are handled by .github/workflows/dependency-vulnerability-scan.yml
+# and transitive dependency freshness by
+# .github/workflows/outdated-dependency-report.yml
 # (see docs/security/vulnerability-management.md).
 
 version: 2
@@ -48,6 +50,8 @@ updates:
   # Resulting behaviour:
   #   * minor + patch  -> one `minor-and-patch` group PR for the whole reactor
   #   * major          -> one PR per dependency, never one PR per module
+  #   * transitive     -> not possible here (no lockfile); covered by the
+  #                       Outdated Dependency Report workflow instead
   # ------------------------------------------------------------------------
   - package-ecosystem: "maven"
     directory: "/"

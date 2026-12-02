@@ -1,0 +1,149 @@
+name: Outdated Dependency Report
+
+# Why this workflow exists
+# ------------------------
+# Dependabot only rewrites version strings it can find in a pom.xml. For Maven
+# it cannot bump a transitive dependency at all: there is no lockfile, and a
+# transitive coordinate appears in no manifest this repository controls. The
+# resolved reactor has ~110 artifacts, most of them transitive, so a green
+# Dependabot tab says nothing about most of what ships.
+#
+# This workflow reports what has a newer release upstream. It never upgrades
+# anything. A transitive bump changes what runs in production without changing
+# a line of this repository's code, so a human decides; the report only names
+# the action that moves the version.
+#
+# Output is one tracking issue, reused and reopened if necessary. Deliberately
+# not pull requests: a weekly batch of transitive bumps is review noise nobody
+# can assess, and the same version would be proposed again every week.
+#
+# CVE detection is a different pipeline - see dependency-vulnerability-scan.yml
+# and docs/security/vulnerability-management.md.
+
+on:
+  schedule:
+    # Mondays at 05:23 UTC, three days before Dependabot's Thursday run, so the
+    # report is available when the weekly Dependabot pull requests are triaged.
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: outdated-dependency-report
+  cancel-in-progress: false
+
+jobs:
+  report:
+    name: Report outdated dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      issues: write # create/update the single tracking issue
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run report script tests
+        # No network and no JDK needed: the fixtures cover version ordering,
+        # variant lines, ownership and nested BOM imports.
+        run: python3 -m unittest discover -s scripts/dependencies -p 'test_*.py' -v
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: 'zulu'
+          java-version: '21'
+
+      - name: Cache Maven repository
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.m2/repository
+          # Workflow-scoped key, like the vulnerability scan: actions/cache only
+          # writes on a miss, so a key shared between workflows freezes whichever
+          # plugin set happened to be fetched first.
+          key: ${{ runner.os }}-maven-outdated-${{ hashFiles('**/pom.xml') }}-${{ github.run_id }}
+          restore-keys: |
+            ${{ runner.os }}-maven-outdated-${{ hashFiles('**/pom.xml') }}
+            ${{ runner.os }}-maven-outdated-
+
+      - name: Generate CycloneDX SBOM
+        # `makeAggregateBom` walks the whole reactor, so the SBOM is the
+        # authoritative list of what is actually resolved - modules, direct
+        # dependencies and all transitives. Reading the poms instead would
+        # reproduce Dependabot's blind spot. Only the aggregate BOM is used, so
+        # the per-module BOMs are switched off.
+        run: |
+          mvn -B -ntp \
+            org.cyclonedx:cyclonedx-maven-plugin:2.9.3:makeAggregateBom \
+            -DoutputFormat=json \
+            -DoutputName=data-download-sbom \
+            -DoutputReactorProjects=false \
+            -DincludeLicenseText=false
+
+      - name: Verify SBOM was generated
+        run: |
+          test -s target/data-download-sbom.json || { echo "::error::SBOM missing"; exit 1; }
+          echo "SBOM components: $(jq '.components | length' target/data-download-sbom.json)"
+
+      - name: Compare against Maven Central
+        # Exits 2 when the report could not be produced (SBOM unreadable, every
+        # lookup failed or returned 404). An empty report must never be
+        # published as "everything is current". A failure to read an imported
+        # BOM does not fail: the report says which BOMs are missing.
+        run: |
+          python3 scripts/dependencies/outdated-dependencies.py \
+            --sbom target/data-download-sbom.json \
+            --root . \
+            --markdown dependency-outdated-report.md \
+            --json dependency-outdated-report.json \
+            --run-url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+
+      - name: Publish the report
+        # One issue, reused in place. A failed lookup means the report is
+        # incomplete, so the issue is updated but never closed on a partial run.
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          title="Outdated dependency report"
+
+          existing=$(gh issue list --state all --limit 100 \
+            --search "$title in:title" \
+            --json number,title,state \
+            --jq "[.[] | select(.title == \"$title\")][0] // empty")
+          number=$(printf '%s' "$existing" | jq -r '.number // empty')
+          state=$(printf '%s' "$existing" | jq -r '.state // empty')
+
+          outdated=$(jq -r '.outdated' dependency-outdated-report.json)
+          failed=$(jq -r '.failed | length' dependency-outdated-report.json)
+
+          if [ "$outdated" -eq 0 ] && [ "$failed" -eq 0 ]; then
+            if [ -n "$number" ]; then
+              # Update before closing so the closed issue keeps the final report.
+              gh issue edit "$number" --body-file dependency-outdated-report.md
+              if [ "$state" != "CLOSED" ]; then
+                gh issue close "$number" \
+                  --comment "All checked dependencies are at their latest release."
+              fi
+            fi
+            echo "Nothing outdated." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          if [ -n "$number" ]; then
+            if [ "$state" = "CLOSED" ]; then
+              gh issue reopen "$number"
+            fi
+            gh issue edit "$number" --body-file dependency-outdated-report.md
+            echo "Updated issue #$number." >> "$GITHUB_STEP_SUMMARY"
+          else
+            gh issue create --title "$title" \
+              --body-file dependency-outdated-report.md \
+              --label dependencies
+          fi
+          cat dependency-outdated-report.md >> "$GITHUB_STEP_SUMMARY"

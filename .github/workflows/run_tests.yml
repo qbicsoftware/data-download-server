@@ -73,3 +73,17 @@ jobs:
 
       - name: Run tests
         run: mvn clean verify
+
+  # The outdated dependency report runs on a schedule, but its attribution
+  # logic (SBOM graph ownership, nested BOM imports, local pins) must be
+  # reviewable on the change that touches it.
+  dependency-report:
+    name: Dependency report script
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Run tests
+        run: python3 -m unittest discover -s scripts/dependencies -p 'test_*.py' -v
