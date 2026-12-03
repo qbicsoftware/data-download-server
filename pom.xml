@@ -102,12 +102,18 @@
         <artifactId>tomcat-embed-websocket</artifactId>
         <version>11.0.29</version>
       </dependency>
-      <!-- GHSA-grfq-r75j-rw9x (and siblings GHSA-h599-m3w5-9m7x,
-           GHSA-fhx5-2xqw-2cgm, GHSA-4jq2-8v3c-97w8) are fixed in 3.5.11. -->
+      <!-- MariaDB Connector/J 4.x is deliberately ahead of the Spring Boot 4.2
+           BOM, which still manages 3.5.11, so this explicit entry must stay: it
+           wins over the imported BOM. 4.0.0 contains every 3.5.11 fix
+           (GHSA-grfq-r75j-rw9x, GHSA-h599-m3w5-9m7x, GHSA-fhx5-2xqw-2cgm,
+           GHSA-4jq2-8v3c-97w8) and additionally requires Java 17+ and enables
+           TLS by default (sslMode=verify-full). Deployments connecting with a
+           jdbc:mariadb: URL must trust the server certificate or opt out, see
+           docs/migrations/NEXT.md ("Migration #1"). -->
       <dependency>
         <groupId>org.mariadb.jdbc</groupId>
         <artifactId>mariadb-java-client</artifactId>
-        <version>3.5.11</version>
+        <version>4.0.0</version>
       </dependency>
     </dependencies>
   </dependencyManagement>

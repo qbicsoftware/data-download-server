@@ -126,6 +126,17 @@ There is no per-module `<version>` anywhere - child POMs reference the parent vi
 applied consistently to every module in one edit. The release workflow bumps this property
 automatically (`.github/workflows/create-release.yml`).
 
+## Upgrading
+
+Deployment-affecting changes (renamed keys, changed defaults, driver or runtime
+requirements) are documented per release in [`docs/migrations/`](docs/migrations/).
+Read the guide for the version you are deploying to **before** you replace the
+JAR:
+
+- [`docs/migrations/NEXT.md`](docs/migrations/NEXT.md) — the next, unreleased version
+- `docs/migrations/released/v<version>.md` — published versions
+- [`docs/migrations/README.md`](docs/migrations/README.md) — how the directory is organised
+
 ## API documentation
 
 Run the server and visit
